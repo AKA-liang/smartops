@@ -49,7 +49,7 @@ export function FavoritePicker({ open, onClose, onSelect, multiple, maxSelect = 
   useEffect(() => {
     const timer = setTimeout(() => fetchItems(search), 300);
     return () => clearTimeout(timer);
-  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const toggle = (id: number) => {
     setSelected((prev) => {

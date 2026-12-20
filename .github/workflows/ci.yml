@@ -57,6 +57,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run db:generate
       - run: npx --no-install tsc --noEmit
+      - name: Verify lint plugin compatibility
+        run: node --test tests/lint.test.cjs
       - run: npm run build
       - name: Check conversation isolation in Chrome
         run: node --test tests/chat.test.cjs
