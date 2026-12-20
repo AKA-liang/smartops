@@ -1,0 +1,13 @@
+# Python 3.12+ only — 用 uv 或 venv 管理依赖
+
+# chanmama 同步服务依赖
+# 核心：requests, sqlalchemy, pymysql, fastapi, uvicorn, apscheduler
+
+requests>=2.31
+sqlalchemy>=2.0
+pymysql>=1.1
+fastapi>=0.115
+uvicorn>=0.30
+apscheduler>=3.10
+playwright>=1.48.0
+pycryptodome>=3.20

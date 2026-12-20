@@ -1,0 +1,72 @@
+groups:
+  - name: smartops-sync
+    rules:
+      - alert: SmartOpsSyncCursorLagHigh
+        expr: smartops_sync_cursor_lag_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+          subsystem: product-sync
+        annotations:
+          summary: "商品同步延迟超过 15 分钟"
+          description: "云端最新更新时间与增量游标差距过大，请检查 sync-worker 日志、云端 RDS 连接和 Redis/MySQL 游标状态。"
+
+      - alert: SmartOpsSyncWorkerHeartbeatStale
+        expr: smartops_sync_worker_heartbeat_age_seconds > 900
+        for: 5m
+        labels:
+          severity: critical
+          subsystem: product-sync
+        annotations:
+          summary: "sync-worker 心跳超过 15 分钟未更新"
+          description: "sync-worker 可能停止、卡住或无法写 Redis，请检查容器状态和最近日志。"
+
+      - alert: SmartOpsSyncCloudGapHigh
+        expr: abs(smartops_sync_cloud_gap) > 500
+        for: 10m
+        labels:
+          severity: warning
+          subsystem: product-sync
+        annotations:
+          summary: "云端与 Milvus 商品数量偏差过大"
+          description: "云端有效上架数量与 Milvus 有效上架数量偏差超过阈值，建议触发全量对账并检查对账报告。"
+
+      - alert: SmartOpsSyncSourceGapHigh
+        expr: abs(smartops_sync_source_gap) > 500
+        for: 10m
+        labels:
+          severity: warning
+          subsystem: product-sync
+        annotations:
+          summary: "云端与本地 snapshot 商品数量偏差过大"
+          description: "云端有效上架数量与本地 snapshot 偏差超过阈值，请检查增量同步和本地 MySQL 写入。"
+
+      - alert: SmartOpsMilvusPhysicalBloatHigh
+        expr: smartops_milvus_logical_count > 0 and smartops_milvus_physical_row_count / smartops_milvus_logical_count > 1.05
+        for: 30m
+        labels:
+          severity: info
+          subsystem: product-sync
+        annotations:
+          summary: "Milvus 物理行数膨胀超过 5%"
+          description: "Milvus 物理 row_count 明显高于逻辑 count(*)，低峰期可观察 compaction 是否执行。"
+
+      - alert: SmartOpsSyncErrorsObserved
+        expr: increase(smartops_sync_errors_total[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          subsystem: product-sync
+        annotations:
+          summary: "sync-worker 最近出现同步错误"
+          description: "过去 10 分钟同步错误计数增加，请查看 sync-worker 日志和 dashboard 最近操作。"
+
+      - alert: SmartOpsMilvusCompactionFailed
+        expr: smartops_milvus_compaction_last_error > 0
+        for: 10m
+        labels:
+          severity: info
+          subsystem: product-sync
+        annotations:
+          summary: "最近一次 Milvus compaction 尝试失败"
+          description: "这不会影响商品同步语义，但物理膨胀可能持续存在，请查看 sync:milvus:last_compaction 和 sync-worker 日志。"

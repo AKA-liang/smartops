@@ -1,0 +1,29 @@
+﻿# Node
+node_modules
+.next
+
+# IDE
+.vscode
+.idea
+
+# Git
+.git
+.gitignore
+
+# Env (use .env.example)
+.env
+
+# Docker
+Dockerfile
+.dockerignore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Misc
+README.md
+LICENSE

@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "smartops-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "-p", "3333"],
+      "cwd": "agent-app",
+      "port": 3333,
+      "autoPort": false
+    }
+  ]
+}

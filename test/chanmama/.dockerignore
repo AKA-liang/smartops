@@ -1,0 +1,9 @@
+capture/
+data/
+__pycache__/
+*.pyc
+*.png
+*.har
+*.db
+*.sqlite
+*.sqlite3

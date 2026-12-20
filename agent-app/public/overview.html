@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智营 SmartOps — 项目速览</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { darkMode: "class" };
+  mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose" });
+</script>
+<style>
+  .mermaid { text-align: center; }
+  .card-hover:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+  .card-expand { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+  .card-hover:hover .card-expand { max-height: 200px; }
+  .faq-answer { display: none; }
+  .faq-item.open .faq-answer { display: block; }
+  .gradient-text { background: linear-gradient(135deg, #3b82f6, #14b8a6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  html { scroll-behavior: smooth; }
+</style>
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans">
+
+<header class="bg-white border-b">
+  <div class="max-w-5xl mx-auto px-6 py-16 text-center">
+    <div class="inline-flex items-center justify-center size-16 rounded-2xl bg-blue-500 text-white text-2xl font-bold mb-4">智</div>
+    <h1 class="text-4xl font-bold mb-2"><span class="gradient-text">智营 SmartOps</span></h1>
+    <p class="text-lg text-gray-500 mb-4">电商智能运营平台</p>
+    <p class="text-sm text-gray-400 max-w-lg mx-auto mb-6">
+      面向内部员工，覆盖选品谈判、文案生成、达人匹配、数据分析的 AI 驱动工作平台。
+    </p>
+    <div class="flex justify-center gap-2 flex-wrap">
+      <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-medium">LangGraph</span>
+      <span class="px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium">Milvus</span>
+      <span class="px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-medium">Next.js</span>
+      <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">FastAPI</span>
+      <span class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-medium">火山引擎</span>
+    </div>
+  </div>
+</header>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">📐 系统架构</h2>
+  <div class="bg-white rounded-xl p-6 shadow-sm">
+    <div class="mermaid">
+graph LR
+    A[👤 用户浏览器] -->|SSE流式| B[🖥️ Next.js<br/>:3000]
+    B -->|HTTP透传| C[⚡ FastAPI<br/>:8000]
+    C --> D[🧠 LangGraph Agent]
+    D -->|FC调用| E[🔧 工具层]
+    E --> F[(🐬 MySQL<br/>Cloud RDS)]
+    E --> G[(🔍 Milvus<br/>2048维COSINE)]
+    E --> H[📦 Redis<br/>限流/熔断]
+    C --> I[🤖 火山引擎<br/>LLM + Embedding]
+    C --> J[🌐 MiniMax<br/>降级备用]
+    style A fill:#dbeafe,stroke:#3b82f6
+    style D fill:#f3e8ff,stroke:#9333ea
+    style E fill:#fef3c7,stroke:#eab308
+    style F fill:#dcfce7,stroke:#22c55e
+    style G fill:#ffedd5,stroke:#f97316
+    style H fill:#fee2e2,stroke:#ef4444
+    </div>
+  </div>
+</section>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">🧩 功能模块</h2>
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div class="card-hover bg-white rounded-xl p-5 shadow-sm border border-gray-100 cursor-pointer transition-all">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 text-lg">💬</div>
+        <div><h3 class="font-semibold text-sm">选品谈判</h3><p class="text-xs text-gray-400">AI 商品检索 + 话术</p></div>
+      </div>
+      <div class="card-expand text-xs text-gray-500 space-y-1">
+        <p>🔧 search_internal_product</p><p>📊 78万条商品数据</p><p>🔄 RRF融合排序</p>
+        <span class="text-blue-500 block mt-1">📖 doc/modules/negotiation.md</span>
+      </div>
+    </div>
+
+    <div class="card-hover bg-white rounded-xl p-5 shadow-sm border border-gray-100 cursor-pointer transition-all">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-lg">📝</div>
+        <div><h3 class="font-semibold text-sm">话术生成</h3><p class="text-xs text-gray-400">4场景×6风格</p></div>
+      </div>
+      <div class="card-expand text-xs text-gray-500 space-y-1">
+        <p>🎭 直播/短视频/口播/种草</p><p>🔧 LLM流式生成</p><p>📺 抖音/快手/小红书</p>
+<span class="text-blue-500 block mt-1">📖 doc/modules/script.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/product-detail.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/copywriter.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/content-review.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/compare.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/match.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/trends.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/daily-report.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/favorites.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/data-dashboard.md</span>
+<span class="text-blue-500 block mt-1">📖 doc/modules/settings.md</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">🗄️ 数据拓扑</h2>
+  <div class="bg-white rounded-xl p-6 shadow-sm">
+    <div class="mermaid">
+graph TB
+    subgraph "Cloud"
+        RDS[(🐬 Cloud RDS<br/>107万条)]
+    end
+    subgraph "Local Docker"
+        LOCAL[(🐬 本地 MySQL<br/>agent_db / product_cache)]
+        MILVUS[(🔍 Milvus<br/>~80万向量<br/>2048维 COSINE)]
+        REDIS[(📦 Redis<br/>游标/缓存/限流)]
+    end
+    subgraph "App"
+        API[⚡ 商品详情 API]
+        SYNC[🔄 增量 Sync Worker]
+        AGENT[🧠 谈判助手 Agent]
+    end
+    RDS -->|"SELECT only, 内网"| SYNC
+    RDS -->|"id查询, 内网"| API
+    SYNC -->|"Embedding, upsert/delete"| MILVUS
+    SYNC -->|"description_hash"| REDIS
+    API -->|"REPLACE INTO, cache"| LOCAL
+    SYNC -->|"游标 ts+id 分页"| REDIS
+    AGENT -->|"ANN search, top200"| MILVUS
+    AGENT -->|"SQL精确, LIMIT50"| RDS
+    AGENT -->|"RRF融合 → Top20"| AGENT
+    style RDS fill:#dbeafe,stroke:#3b82f6
+    style MILVUS fill:#ffedd5,stroke:#f97316
+    style REDIS fill:#fee2e2,stroke:#ef4444
+    style LOCAL fill:#dcfce7,stroke:#22c55e
+    style AGENT fill:#f3e8ff,stroke:#9333ea
+    </div>
+    <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-xs text-gray-500">
+      <div class="bg-gray-50 rounded-lg p-3"><span class="font-medium">同步频率</span><br/>30秒增量 + 日对账</div>
+      <div class="bg-gray-50 rounded-lg p-3"><span class="font-medium">同步延迟</span><br/>Cloud→Milvus ~200ms/条</div>
+      <div class="bg-gray-50 rounded-lg p-3"><span class="font-medium">向量维度</span><br/>2048 (doubao-embedding-vision)</div>
+    </div>
+  </div>
+</section>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">🚀 三步跑起来</h2>
+  <div class="bg-white rounded-xl p-6 shadow-sm space-y-4">
+    <div class="flex items-start gap-4">
+      <div class="size-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">1</div>
+      <div><p class="font-medium">启动基础设施</p>
+        <code class="block mt-1 bg-gray-100 rounded-lg px-3 py-2 text-sm text-gray-700">docker compose up -d mysql-readonly mysql-agent redis milvus etcd minio</code>
+      </div>
+    </div>
+    <div class="flex items-start gap-4">
+      <div class="size-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">2</div>
+      <div><p class="font-medium">安装依赖</p>
+        <code class="block mt-1 bg-gray-100 rounded-lg px-3 py-2 text-sm text-gray-700">
+          cd agent-app && npm install && npx prisma db push && npx prisma db seed<br/>
+          cd ../langgraph-service && pip install -r requirements.txt && pip install "volcengine-python-sdk[ark]"</code>
+      </div>
+    </div>
+    <div class="flex items-start gap-4">
+      <div class="size-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">3</div>
+      <div><p class="font-medium">一键启动</p>
+        <code class="block mt-1 bg-gray-100 rounded-lg px-3 py-2 text-sm text-gray-700">双击 start.bat</code>
+        <p class="text-xs text-gray-400 mt-1">浏览器自动打开 http://localhost:3000</p>
+      </div>
+    </div>
+    <p class="text-sm text-gray-400 pt-2">
+      💡 <span class="font-medium">预置账号</span>: admin/admin123 (管理员) | buyer/buyer123 (员工)
+    </p>
+  </div>
+</section>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">🔧 我该改哪里</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 text-lg">🎨</div>
+        <div><h3 class="font-semibold text-sm">前端页面</h3></div>
+      </div>
+      <code class="text-xs text-blue-600 bg-blue-50 rounded px-2 py-1">agent-app/src/app/(main)/xxx/page.tsx</code>
+      <p class="text-xs text-gray-400 mt-1">聊天界面、商品详情、文案生成等</p>
+    </div>
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-green-100 flex items-center justify-center text-green-600 text-lg">⚡</div>
+        <div><h3 class="font-semibold text-sm">后端端点</h3></div>
+      </div>
+      <code class="text-xs text-green-600 bg-green-50 rounded px-2 py-1">langgraph-service/routers/xxx.py</code>
+      <p class="text-xs text-gray-400 mt-1">/chat/stream、/compare、/match 等</p>
+    </div>
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600 text-lg">🔧</div>
+        <div><h3 class="font-semibold text-sm">Agent 工具</h3></div>
+      </div>
+      <code class="text-xs text-purple-600 bg-purple-50 rounded px-2 py-1">langgraph-service/tools/xxx.py</code>
+      <p class="text-xs text-gray-400 mt-1">search_internal、话术生成、数据统计等</p>
+    </div>
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="size-9 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-lg">📝</div>
+        <div><h3 class="font-semibold text-sm">Prompt 模板</h3></div>
+      </div>
+      <code class="text-xs text-amber-600 bg-amber-50 rounded px-2 py-1">langgraph-service/prompts/xxx.py</code>
+      <p class="text-xs text-gray-400 mt-1">系统提示词、文案规则、审核标准</p>
+    </div>
+  </div>
+</section>
+
+<section class="max-w-5xl mx-auto px-6 py-12">
+  <h2 class="text-2xl font-bold mb-6">⚡ 常见问题</h2>
+  <div class="space-y-3">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden faq-item">
+      <button class="w-full text-left px-6 py-4 font-medium text-sm flex justify-between items-center"
+              onclick="this.parentElement.classList.toggle('open')">
+        启动后聊天没反应 / 页面空白？<span class="text-gray-400 text-lg">+</span>
+      </button>
+      <div class="faq-answer px-6 pb-4 text-sm text-gray-600 space-y-2">
+        <p>① JWT Token 过期：浏览器控制台清 localStorage → 刷新 → 重新登录。</p>
+        <p>② LangGraph 服务未启动：检查 <code>netstat -ano | findstr :8000</code>。</p>
+        <p>③ 端口被占：杀掉旧进程后重启。</p>
+        <p class="text-blue-600">→ 详见 doc/LESSONS.md</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden faq-item">
+      <button class="w-full text-left px-6 py-4 font-medium text-sm flex justify-between items-center"
+              onclick="this.parentElement.classList.toggle('open')">
+        商品搜索返回空或数据不对？<span class="text-gray-400 text-lg">+</span>
+      </button>
+      <div class="faq-answer px-6 pb-4 text-sm text-gray-600 space-y-2">
+        <p>① Milvus 同步落后：运行 <code>python scripts/check_sync.py</code> 看覆盖率。</p>
+        <p>② 增量 Worker 停了：检查 sync_worker.log，重启 Worker。</p>
+        <p>③ 商品价格为 0：commission_rate 是 VARCHAR，已做 /10000 转换。</p>
+        <p class="text-blue-600">→ 详见 doc/LESSONS.md</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden faq-item">
+      <button class="w-full text-left px-6 py-4 font-medium text-sm flex justify-between items-center"
+              onclick="this.parentElement.classList.toggle('open')">
+        数据库连不上 / 同步失败？<span class="text-gray-400 text-lg">+</span>
+      </button>
+      <div class="faq-answer px-6 pb-4 text-sm text-gray-600 space-y-2">
+        <p>① 检查 <code>docker compose ps</code> 确认服务 healthy。</p>
+        <p>② 检查 .env 中密码 URL 编码（# → %23）。</p>
+        <p>③ Cloud RDS 需要公司内网，检查 VPN。</p>
+        <p class="text-blue-600">→ 详见 doc/LESSONS.md</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="max-w-5xl mx-auto px-6 py-12 text-center text-sm text-gray-400 border-t">
+  <p>智营 SmartOps · 电商智能运营平台</p>
+  <div class="flex justify-center gap-4 mt-2">
+    <span>📖 README</span>
+    <span>🚀 doc/ONBOARDING.md</span>
+    <span>🔌 doc/PORTS.md</span>
+    <span>💡 doc/LESSONS.md</span>
+  </div>
+  <p class="mt-2 text-xs text-gray-300">访问方式: http://localhost:3000/overview.html</p>
+</footer>
+</body>
+</html>

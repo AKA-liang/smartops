@@ -1,0 +1,9 @@
+# 最小依赖
+# Playwright 用于抓包和浏览器兜底
+playwright>=1.48.0
+
+# 加密库（用于验证签名算法）
+pycryptodome>=3.20.0
+
+# HTTP 请求
+aiohttp>=3.9.0

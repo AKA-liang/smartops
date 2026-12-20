@@ -1,0 +1,85 @@
+# ============================================================
+# SmartOps .gitignore
+# ============================================================
+
+# --- Secrets (.env contains real API keys, DB passwords) ---
+.env
+*.env.local
+*.env.production
+
+# --- Dependencies ---
+node_modules/
+.venv/
+venv/
+env/
+__pycache__/
+__pycache__/**/*.pyc
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# --- Build outputs ---
+.next/
+dist/
+build/
+*.tsbuildinfo
+
+# --- Docker ---
+# (keep Dockerfile & docker-compose.yml, ignore volume mounts)
+
+# --- Migration data dumps (large binary files) ---
+*.tar.gz
+*.sql.gz
+*.sql.bz2
+*.dump
+
+# --- Logs ---
+*.log
+logs/old/
+# Old log dumps (keep requirements.txt and .env.example)
+*.txt
+!requirements*.txt
+!*.env.example
+!*.example
+
+# --- IDE / Editor ---
+.vscode/
+.idea/
+.claude/settings.local.json
+*.swp
+*.swo
+*~
+
+# --- OS ---
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# --- Prisma ---
+prisma/migrations/
+node_modules/.prisma/
+
+# --- Large binary / data files ---
+*.har
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Capture data (scraped data dumps) ---
+test/chanmama/capture/
+test/chanmama/data/
+test/chanmama/debug_*.png
+test/chanmama/login_failure.*
+
+# --- SQL dumps (even if small) ---
+dump/
+
+# --- Generated search reports ---
+langgraph-service/data/reports/
+
+# --- Misc ---
+output/
+*.tmp
+*.bak
+_backup/
+*.mdc

@@ -1,0 +1,454 @@
+# ============================================================
+# 智营 SmartOps — Docker Compose
+# ============================================================
+# 开发环境（app 服务跑本地）:
+#   docker compose --profile dev up -d
+#
+# 生产环境（全量容器化）:
+#   docker compose --profile prod up -d
+#
+# 全停:
+#   docker compose --profile "*" down
+# ============================================================
+
+x-common-langgraph: &common-langgraph
+  build:
+    context: ./langgraph-service
+    dockerfile: Dockerfile
+  environment:
+    - ARK_API_KEY=${ARK_API_KEY}
+    - MINIMAX_API_KEY=${MINIMAX_API_KEY}
+    - MILVUS_HOST=milvus
+    - MILVUS_PORT=19530
+    - MILVUS_PRODUCTS_COLLECTION=${MILVUS_PRODUCTS_COLLECTION:-products}
+    - READONLY_DB_URL=${READONLY_DB_URL}
+    - AGENT_DB_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+    - REDIS_URL=redis://redis:6379
+    - LOCAL_CACHE_DB_HOST=mysql-readonly
+    - LOCAL_CACHE_DB_PORT=3306
+    - LOCAL_CACHE_DB_USER=root
+    - LOCAL_CACHE_DB_PASS=${LOCAL_CACHE_DB_PASS:-root_pass}
+    - LOCAL_PRODUCT_DB_URL=${LOCAL_PRODUCT_DB_URL}
+    - PRODUCT_READ_MODE=${PRODUCT_READ_MODE:-local_first}
+    - ALLOW_CLOUD_FALLBACK=${ALLOW_CLOUD_FALLBACK:-false}
+    - LOCAL_SNAPSHOT_STALE_MINUTES=${LOCAL_SNAPSHOT_STALE_MINUTES:-1440}
+    - RECONCILE_DRY_RUN=false
+    - CHECKPOINTER=${CHECKPOINTER:-db}
+  depends_on:
+    mysql-readonly:
+      condition: service_healthy
+    milvus:
+      condition: service_started
+    redis:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  # ==================== 基础设施（始终启动） ====================
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - minio_data:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: unless-stopped
+
+  milvus:
+    image: milvusdb/milvus:v2.4.0
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - milvus_data:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - etcd
+      - minio
+    restart: unless-stopped
+
+  mysql-readonly:
+    image: mysql:8.0
+    command: ["mysqld", "--skip-log-bin"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pass
+      MYSQL_DATABASE: ecommerce
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_readonly_data:/var/lib/mysql
+      - ./langgraph-service/scripts/init_readonly.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mysql-agent:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pass
+      MYSQL_DATABASE: agent_db
+      MYSQL_USER: agent
+      MYSQL_PASSWORD: agent_pass
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_agent_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # ==================== 应用服务（按 profile 部署） ====================
+
+  migrate:
+    build:
+      context: ./langgraph-service
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    environment:
+      - AGENT_DB_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+      - LOCAL_PRODUCT_DB_URL=mysql://root:root_pass@mysql-readonly:3306/ecommerce
+    command: python scripts/run_migrations.py
+    depends_on:
+      mysql-agent:
+        condition: service_healthy
+      mysql-readonly:
+        condition: service_healthy
+    restart: "no"
+
+  langgraph:
+    <<: *common-langgraph
+    profiles: ["prod"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mysql-agent:
+        condition: service_healthy
+      mysql-readonly:
+        condition: service_healthy
+
+  langgraph-v2-canary:
+    build:
+      context: ./langgraph-service
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    ports:
+      - "${LANGGRAPH_V2_CANARY_PORT:-8002}:8000"
+    environment:
+      - ARK_API_KEY=${ARK_API_KEY}
+      - MINIMAX_API_KEY=${MINIMAX_API_KEY}
+      - MILVUS_HOST=milvus
+      - MILVUS_PORT=19530
+      - MILVUS_PRODUCTS_COLLECTION=${MILVUS_V2_COLLECTION:-products_v2}
+      - READONLY_DB_URL=${READONLY_DB_URL}
+      - AGENT_DB_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+      - REDIS_URL=redis://redis:6379
+      - LOCAL_CACHE_DB_HOST=mysql-readonly
+      - LOCAL_CACHE_DB_PORT=3306
+      - LOCAL_CACHE_DB_USER=root
+      - LOCAL_CACHE_DB_PASS=${LOCAL_CACHE_DB_PASS:-root_pass}
+      - LOCAL_PRODUCT_DB_URL=${LOCAL_PRODUCT_DB_URL}
+      - PRODUCT_READ_MODE=${PRODUCT_READ_MODE:-local_first}
+      - ALLOW_CLOUD_FALLBACK=${ALLOW_CLOUD_FALLBACK:-false}
+      - LOCAL_SNAPSHOT_STALE_MINUTES=${LOCAL_SNAPSHOT_STALE_MINUTES:-1440}
+      - RECONCILE_DRY_RUN=false
+      - CHECKPOINTER=${CHECKPOINTER:-db}
+    depends_on:
+      init-milvus-v2:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+      mysql-agent:
+        condition: service_healthy
+      mysql-readonly:
+        condition: service_healthy
+    restart: unless-stopped
+
+  langgraph-dev:
+    <<: *common-langgraph
+    profiles: ["dev"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql-agent:
+        condition: service_healthy
+      mysql-readonly:
+        condition: service_healthy
+    volumes:
+      - ./langgraph-service:/app
+      - /app/__pycache__
+    command: uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+
+  nextjs:
+    build:
+      context: ./agent-app
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
+      - COOKIE_SECURE=false
+      - LANGGRAPH_URL=http://langgraph:8000
+      - PROMETHEUS_URL=http://prometheus:9090
+      - CHANMAMA_DATABASE_URL=mysql://root:root_pass@mysql-readonly:3306/chanmama
+      - CHANMAMA_SYNC_URL=http://chanmama-sync:8900
+      - REDIS_URL=redis://redis:6379
+      - FEEDBACK_UPLOAD_DIR=/app/uploads/feedback
+    volumes:
+      - feedback_uploads:/app/uploads/feedback
+    depends_on:
+      langgraph:
+        condition: service_started
+      mysql-agent:
+        condition: service_healthy
+    restart: unless-stopped
+
+  sync-worker:
+    build:
+      context: ./sync-worker
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    environment:
+      - ARK_API_KEY=${ARK_API_KEY}
+      - MILVUS_HOST=milvus
+      - MILVUS_PORT=19530
+      - MILVUS_PRODUCTS_COLLECTION=${MILVUS_V1_COLLECTION:-products}
+      - MILVUS_SCHEMA_VERSION=v1
+      - V2_BACKFILL_ON_STARTUP=false
+      - READONLY_DB_URL=${READONLY_DB_URL}
+      - REDIS_URL=redis://redis:6379
+      - AGENT_DB_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+      - LOCAL_PRODUCT_DB_URL=${LOCAL_PRODUCT_DB_URL}
+      - LOCAL_PRODUCT_WRITE_DB_URL=${LOCAL_PRODUCT_WRITE_DB_URL:-${LOCAL_PRODUCT_DB_URL}}
+      - SYNC_BOOTSTRAP_ON_EMPTY=false
+      - RECONCILE_DRY_RUN=false
+      - MILVUS_COMPACTION_ENABLED=false
+      - LOCAL_CACHE_DB_HOST=mysql-readonly
+      - LOCAL_CACHE_DB_PORT=3306
+      - LOCAL_CACHE_DB_USER=root
+      - LOCAL_CACHE_DB_PASS=${LOCAL_CACHE_DB_PASS:-root_pass}
+      - LOCAL_CACHE_DB_NAME=ecommerce
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      milvus:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  init-milvus-v2:
+    build:
+      context: ./langgraph-service
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    environment:
+      - MILVUS_HOST=milvus
+      - MILVUS_PORT=19530
+      - MILVUS_PRODUCTS_COLLECTION=${MILVUS_V2_COLLECTION:-products_v2}
+    command: python scripts/init_milvus.py
+    depends_on:
+      milvus:
+        condition: service_started
+    restart: "no"
+
+  sync-worker-v2:
+    build:
+      context: ./sync-worker
+      dockerfile: Dockerfile
+    profiles: ["prod"]
+    environment:
+      - ARK_API_KEY=${ARK_API_KEY}
+      - MILVUS_HOST=milvus
+      - MILVUS_PORT=19530
+      - MILVUS_PRODUCTS_COLLECTION=${MILVUS_V2_COLLECTION:-products_v2}
+      - MILVUS_SCHEMA_VERSION=v2
+      - V2_BACKFILL_ON_STARTUP=${V2_BACKFILL_ON_STARTUP:-true}
+      - V2_BACKFILL_BATCH_SIZE=${V2_BACKFILL_BATCH_SIZE:-2000}
+      - READONLY_DB_URL=${READONLY_DB_URL}
+      - REDIS_URL=redis://redis:6379
+      - AGENT_DB_URL=mysql://agent:agent_pass@mysql-agent:3306/agent_db
+      - LOCAL_PRODUCT_DB_URL=${LOCAL_PRODUCT_DB_URL}
+      - LOCAL_PRODUCT_WRITE_DB_URL=${LOCAL_PRODUCT_WRITE_DB_URL:-${LOCAL_PRODUCT_DB_URL}}
+      - SYNC_BOOTSTRAP_ON_EMPTY=false
+      - RECONCILE_DRY_RUN=false
+      - MILVUS_COMPACTION_ENABLED=false
+      - LOCAL_CACHE_DB_HOST=mysql-readonly
+      - LOCAL_CACHE_DB_PORT=3306
+      - LOCAL_CACHE_DB_USER=root
+      - LOCAL_CACHE_DB_PASS=${LOCAL_CACHE_DB_PASS:-root_pass}
+      - LOCAL_CACHE_DB_NAME=ecommerce
+    depends_on:
+      init-milvus-v2:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+      milvus:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # 蝉妈妈每日热销同步服务
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["prod"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    depends_on:
+      langgraph:
+        condition: service_started
+    restart: unless-stopped
+
+  chanmama-sync:
+    build:
+      context: ./test/chanmama
+      dockerfile: service/Dockerfile
+    profiles: ["prod"]
+    ports:
+      - "127.0.0.1:8900:8900"
+    environment:
+      - CHANMAMA_DB_URL=mysql+pymysql://root:root_pass@mysql-readonly:3306/chanmama
+      - CHANMAMA_PHONE=${CHANMAMA_PHONE:-}
+      - CHANMAMA_PASSWORD=${CHANMAMA_PASSWORD:-}
+      - CHANMAMA_BROWSER_PATH=/usr/bin/chromium
+      - CHANMAMA_SESSION_FILE=/app/capture/session.json
+      - CHANMAMA_COOLDOWN_FILE=/app/capture/cooldown.json
+      - CHANMAMA_TOKEN_REFRESH_MARGIN_SECONDS=${CHANMAMA_TOKEN_REFRESH_MARGIN_SECONDS:-86400}
+      - CHANMAMA_AUTO_LOGIN_TIMEOUT_SECONDS=${CHANMAMA_AUTO_LOGIN_TIMEOUT_SECONDS:-120}
+      - CHANMAMA_RATE_LIMIT_BACKOFF_SECONDS=${CHANMAMA_RATE_LIMIT_BACKOFF_SECONDS:-1800,3600,7200}
+      - CHANMAMA_RATE_LIMIT_COOLDOWN_SECONDS=${CHANMAMA_RATE_LIMIT_COOLDOWN_SECONDS:-1800}
+      - CHANMAMA_AUTH_COOLDOWN_SECONDS=${CHANMAMA_AUTH_COOLDOWN_SECONDS:-21600}
+      - CHANMAMA_RATE_LIMIT_SECONDS=10
+      - CHANMAMA_VALIDATION_BACKFILL_DATE=${CHANMAMA_VALIDATION_BACKFILL_DATE:-2026-06-21}
+      - CHANMAMA_ENFORCE_VALIDATION_DATE_SCOPE=${CHANMAMA_ENFORCE_VALIDATION_DATE_SCOPE:-false}
+      - CHANMAMA_PRODUCT_KEYWORDS_PER_CATEGORY=${CHANMAMA_PRODUCT_KEYWORDS_PER_CATEGORY:-3}
+      - CHANMAMA_PRODUCT_RANK_CATEGORY_BATCH_LIMIT=${CHANMAMA_PRODUCT_RANK_CATEGORY_BATCH_LIMIT:-26}
+      - CHANMAMA_PRODUCT_RANK_TOP_N=${CHANMAMA_PRODUCT_RANK_TOP_N:-100}
+      - CHANMAMA_PIPELINE_MODE=${CHANMAMA_PIPELINE_MODE:-safe}
+      - CHANMAMA_PIPELINE_CRON_HOUR=${CHANMAMA_PIPELINE_CRON_HOUR:-1}
+      - CHANMAMA_PIPELINE_CRON_MINUTE=${CHANMAMA_PIPELINE_CRON_MINUTE:-0}
+      - CHANMAMA_PIPELINE_WATCHDOG_MINUTES=${CHANMAMA_PIPELINE_WATCHDOG_MINUTES:-30}
+      - CHANMAMA_PIPELINE_WATCHDOG_ENABLED=${CHANMAMA_PIPELINE_WATCHDOG_ENABLED:-true}
+      - CHANMAMA_PIPELINE_ON_STARTUP=${CHANMAMA_PIPELINE_ON_STARTUP:-true}
+      - CHANMAMA_STARTUP_PIPELINE_DELAY_MIN_SECONDS=${CHANMAMA_STARTUP_PIPELINE_DELAY_MIN_SECONDS:-180}
+      - CHANMAMA_STARTUP_PIPELINE_DELAY_MAX_SECONDS=${CHANMAMA_STARTUP_PIPELINE_DELAY_MAX_SECONDS:-600}
+      - CHANMAMA_PIPELINE_STEP_DELAY_MIN_SECONDS=${CHANMAMA_PIPELINE_STEP_DELAY_MIN_SECONDS:-300}
+      - CHANMAMA_PIPELINE_STEP_DELAY_MAX_SECONDS=${CHANMAMA_PIPELINE_STEP_DELAY_MAX_SECONDS:-480}
+      - CHANMAMA_PIPELINE_AWEME_KEYWORD_LIMIT=${CHANMAMA_PIPELINE_AWEME_KEYWORD_LIMIT:-26}
+      - CHANMAMA_PIPELINE_AWEME_KEYWORD_PAGES=${CHANMAMA_PIPELINE_AWEME_KEYWORD_PAGES:-1}
+      - CHANMAMA_PIPELINE_AWEME_PRODUCT_LIMIT=${CHANMAMA_PIPELINE_AWEME_PRODUCT_LIMIT:-0}
+      - CHANMAMA_PIPELINE_AWEME_PRODUCT_PAGES=${CHANMAMA_PIPELINE_AWEME_PRODUCT_PAGES:-1}
+      - CHANMAMA_PIPELINE_AWEME_PAGE_SIZE=${CHANMAMA_PIPELINE_AWEME_PAGE_SIZE:-100}
+      - CHANMAMA_PIPELINE_DAREN_KEYWORD_LIMIT=${CHANMAMA_PIPELINE_DAREN_KEYWORD_LIMIT:-29}
+      - CHANMAMA_PIPELINE_DAREN_MAX_PAGES=${CHANMAMA_PIPELINE_DAREN_MAX_PAGES:-1}
+      - CHANMAMA_PIPELINE_DAREN_PAGE_SIZE=${CHANMAMA_PIPELINE_DAREN_PAGE_SIZE:-50}
+      - CHANMAMA_PIPELINE_DAREN_AUTHOR_TYPE=${CHANMAMA_PIPELINE_DAREN_AUTHOR_TYPE:-0}
+      - CHANMAMA_PIPELINE_DAREN_CATEGORY_ID=${CHANMAMA_PIPELINE_DAREN_CATEGORY_ID:--1}
+      - CHANMAMA_PIPELINE_DAREN_SORT_FIELD=${CHANMAMA_PIPELINE_DAREN_SORT_FIELD:-follower_count}
+      - CHANMAMA_PIPELINE_DAREN_SORT_ORDER=${CHANMAMA_PIPELINE_DAREN_SORT_ORDER:-desc}
+      - CHANMAMA_PIPELINE_SHOP_GROUP_LIMIT=${CHANMAMA_PIPELINE_SHOP_GROUP_LIMIT:-26}
+      - CHANMAMA_PIPELINE_SHOP_PAGES=${CHANMAMA_PIPELINE_SHOP_PAGES:-1}
+      - CHANMAMA_PIPELINE_SHOP_PAGE_SIZE=${CHANMAMA_PIPELINE_SHOP_PAGE_SIZE:-100}
+      - CHANMAMA_PIPELINE_LIVE_GROUP_LIMIT=${CHANMAMA_PIPELINE_LIVE_GROUP_LIMIT:-0}
+      - CHANMAMA_PIPELINE_LIVE_PAGES=${CHANMAMA_PIPELINE_LIVE_PAGES:-2}
+      - CHANMAMA_PIPELINE_LIVE_PAGE_SIZE=${CHANMAMA_PIPELINE_LIVE_PAGE_SIZE:-50}
+      - CHANMAMA_BACKFILL_ON_STARTUP=${CHANMAMA_BACKFILL_ON_STARTUP:-false}
+      - CHANMAMA_BACKFILL_MAX_DAYS=${CHANMAMA_BACKFILL_MAX_DAYS:-3}
+      - CHANMAMA_REQUEST_JITTER_MIN_SECONDS=${CHANMAMA_REQUEST_JITTER_MIN_SECONDS:-5}
+      - CHANMAMA_REQUEST_JITTER_MAX_SECONDS=${CHANMAMA_REQUEST_JITTER_MAX_SECONDS:-10}
+      - CHANMAMA_DETAIL_DELAY_SECONDS=${CHANMAMA_DETAIL_DELAY_SECONDS:-0.5}
+      - CHANMAMA_PAGE_DELAY_SECONDS=${CHANMAMA_PAGE_DELAY_SECONDS:-0.8}
+      - CHANMAMA_CATEGORY_DELAY_MIN_SECONDS=${CHANMAMA_CATEGORY_DELAY_MIN_SECONDS:-60}
+      - CHANMAMA_CATEGORY_DELAY_MAX_SECONDS=${CHANMAMA_CATEGORY_DELAY_MAX_SECONDS:-90}
+      - CHANMAMA_GROUP_DELAY_MIN_SECONDS=${CHANMAMA_GROUP_DELAY_MIN_SECONDS:-20}
+      - CHANMAMA_GROUP_DELAY_MAX_SECONDS=${CHANMAMA_GROUP_DELAY_MAX_SECONDS:-60}
+      - CHANMAMA_DAREN_BASIC_FILTER_ENABLED=${CHANMAMA_DAREN_BASIC_FILTER_ENABLED:-true}
+      - CHANMAMA_DAREN_MAX_FOLLOWERS_EXCLUSIVE=${CHANMAMA_DAREN_MAX_FOLLOWERS_EXCLUSIVE:-5000000}
+      - CHANMAMA_DAREN_REQUIRE_LIVE=${CHANMAMA_DAREN_REQUIRE_LIVE:-true}
+      - CHANMAMA_DAREN_REQUIRE_GOODS=${CHANMAMA_DAREN_REQUIRE_GOODS:-true}
+      - CHANMAMA_AWEME_KEYWORD_LIMIT=${CHANMAMA_AWEME_KEYWORD_LIMIT:-1}
+      - CHANMAMA_AWEME_KEYWORD_PAGES=${CHANMAMA_AWEME_KEYWORD_PAGES:-1}
+      - CHANMAMA_AWEME_PRODUCT_LIMIT=${CHANMAMA_AWEME_PRODUCT_LIMIT:-0}
+      - CHANMAMA_AWEME_PRODUCT_PAGES=${CHANMAMA_AWEME_PRODUCT_PAGES:-1}
+      - CHANMAMA_AWEME_PAGE_SIZE=${CHANMAMA_AWEME_PAGE_SIZE:-100}
+      - CHANMAMA_AWEME_RANK_TOP_N=${CHANMAMA_AWEME_RANK_TOP_N:-100}
+      - CHANMAMA_AWEME_SEARCH_MAX_PAGES=${CHANMAMA_AWEME_SEARCH_MAX_PAGES:-2}
+      - CHANMAMA_AWEME_SEARCH_PAGE_SIZE=${CHANMAMA_AWEME_SEARCH_PAGE_SIZE:-20}
+      - CHANMAMA_DAREN_KEYWORD_LIMIT=${CHANMAMA_DAREN_KEYWORD_LIMIT:-1}
+      - CHANMAMA_DAREN_MAX_PAGES=${CHANMAMA_DAREN_MAX_PAGES:-2}
+      - CHANMAMA_DAREN_PAGE_SIZE=${CHANMAMA_DAREN_PAGE_SIZE:-50}
+      - CHANMAMA_SHOP_GROUP_LIMIT=${CHANMAMA_SHOP_GROUP_LIMIT:-1}
+      - CHANMAMA_SHOP_PAGES=${CHANMAMA_SHOP_PAGES:-1}
+      - CHANMAMA_SHOP_PAGE_SIZE=${CHANMAMA_SHOP_PAGE_SIZE:-100}
+      - CHANMAMA_SHOP_RANK_TOP_N=${CHANMAMA_SHOP_RANK_TOP_N:-100}
+      - CHANMAMA_LIVE_GROUP_LIMIT=${CHANMAMA_LIVE_GROUP_LIMIT:-1}
+      - CHANMAMA_LIVE_PAGES=${CHANMAMA_LIVE_PAGES:-1}
+      - CHANMAMA_LIVE_PAGE_SIZE=${CHANMAMA_LIVE_PAGE_SIZE:-100}
+      - CHANMAMA_LIVE_MAX_ATTEMPTS=${CHANMAMA_LIVE_MAX_ATTEMPTS:-5}
+      - CHANMAMA_LIVE_SAMPLE_DELAY_SECONDS=${CHANMAMA_LIVE_SAMPLE_DELAY_SECONDS:-2}
+      - CHANMAMA_LIVE_RANK_TOP_N=${CHANMAMA_LIVE_RANK_TOP_N:-100}
+    volumes:
+      - chanmama_session:/app/capture
+    depends_on:
+      mysql-readonly:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  etcd_data:
+  minio_data:
+  milvus_data:
+  mysql_readonly_data:
+  mysql_agent_data:
+  redis_data:
+  chanmama_session:
+  prometheus_data:
+  feedback_uploads:

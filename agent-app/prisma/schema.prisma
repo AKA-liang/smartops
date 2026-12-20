@@ -1,0 +1,427 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             BigInt          @id @default(autoincrement())
+  username       String          @unique @db.VarChar(64)
+  displayName    String          @db.VarChar(64)
+  role           Role            @default(purchaser)
+  passwordHash   String          @db.VarChar(256)
+  deleted        Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  conversations  Conversation[]
+  favorites      Favorite[]
+  tags           Tag[]
+  selectionItems SelectionItem[]
+}
+
+model AppConfig {
+  id        BigInt   @id @default(autoincrement())
+  key       String   @unique @db.VarChar(64)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+
+model Favorite {
+  id               BigInt    @id @default(autoincrement())
+  userId           BigInt
+  user             User      @relation(fields: [userId], references: [id])
+  productId        Int
+  platformProductId String?  @db.VarChar(64)
+  sourceRowId       Int?
+  productName      String    @db.VarChar(500)
+  categoryName     String    @default("") @db.VarChar(100)
+  priceAtTime      Decimal?  @db.Decimal(10, 2)
+  commissionAtTime Decimal?  @db.Decimal(5, 2)
+  salesAtTime      Int?
+  imageUrl         String?   @db.Text
+  tags             String    @db.Text
+  status           String    @default("待联系") @db.VarChar(30)
+  notes            String    @db.Text
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([userId, productId])
+  @@index([platformProductId])
+  @@index([sourceRowId])
+  @@index([userId, status])
+}
+
+model Tag {
+  id     BigInt  @id @default(autoincrement())
+  userId BigInt
+  user   User    @relation(fields: [userId], references: [id])
+  name   String  @db.VarChar(50)
+  color  String  @default("#6366f1") @db.VarChar(7)
+
+  @@unique([userId, name])
+}
+
+
+
+model SelectionItem {
+  id                BigInt          @id @default(autoincrement())
+  productId         Int
+  platformProductId String?         @db.VarChar(64)
+  productName       String          @db.VarChar(500)
+  normalizedName    String          @db.VarChar(255)
+  shopName          String          @db.VarChar(200)
+  categoryName      String          @default("") @db.VarChar(100)
+  priceAtTime       Decimal?        @db.Decimal(10, 2)
+  commissionAtTime  Decimal?        @db.Decimal(5, 2)
+  salesAtTime       Int?
+  imageUrl          String?         @db.Text
+  ownerUserId       BigInt
+  owner             User            @relation(fields: [ownerUserId], references: [id])
+  status            SelectionStatus @default(pending)
+  source            SelectionSource @default(manual)
+  notes             String?         @db.Text
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([productId])
+  @@index([shopName, normalizedName])
+  @@index([ownerUserId, status])
+}
+
+enum SelectionStatus {
+  pending
+  contacting
+  sampled
+  listed
+  abandoned
+}
+
+enum SelectionSource {
+  manual
+  product_sheet
+  sample_rank
+  sales_rank
+  chanmama
+  daren_recommend
+}
+
+model DarenProfile {
+  id                   BigInt    @id @default(autoincrement())
+  name                 String    @db.VarChar(100)
+  platform             String    @default("抖音") @db.VarChar(50)
+  followerCount        BigInt    @default(0)
+  preferredCategories  String    @db.Text
+  minCommissionRate    Decimal   @default(5.0) @db.Decimal(5,2)
+  priceRange           String    @db.Text
+  historicalProductIds String    @db.Text
+  notes                String    @db.Text
+  ownerUserId          BigInt?
+  status               Int       @default(1)
+  douyinId             String?   @db.VarChar(100)
+  contactPhone         String?   @db.VarChar(50)
+  contactWechat        String?   @db.VarChar(100)
+  contactSource        String?   @db.VarChar(30)
+  contactNote          String?   @db.Text
+  lastContactedAt      DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([ownerUserId])
+}
+
+model MatchHistory {
+  id              BigInt   @id @default(autoincrement())
+  darenId         Int?
+  inputProductIds String   @db.Text
+  resultProductIds String  @db.Text
+  matchParams     String   @db.Text
+  createdAt       DateTime @default(now())
+}
+
+model SystemBroadcast {
+  id             BigInt          @id @default(autoincrement())
+  title          String          @db.VarChar(120)
+  content        String          @db.Text
+  severity       BroadcastSeverity @default(info)
+  displayMode    BroadcastDisplayMode @default(banner)
+  status         BroadcastStatus @default(draft)
+  requireConfirm Boolean         @default(false)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  createdBy      BigInt?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([status, startsAt, endsAt])
+  @@index([createdAt])
+}
+
+enum BroadcastSeverity {
+  info
+  maintenance
+  critical
+}
+
+enum BroadcastDisplayMode {
+  banner
+  modal
+  both
+}
+
+enum BroadcastStatus {
+  draft
+  active
+  disabled
+}
+
+
+
+model TrendSnapshot {
+  id             BigInt   @id @default(autoincrement())
+  snapshotTime   DateTime
+  categoryName   String   @db.VarChar(100)
+  productCount   Int      @default(0)
+  avgPrice       Decimal  @db.Decimal(10,2)
+  avgCommission  Decimal  @db.Decimal(5,2)
+  avgSales30d    Decimal  @db.Decimal(10,1)
+  totalSales30d  BigInt   @default(0)
+  newProducts1h  Int      @default(0)
+
+  @@index([categoryName, snapshotTime])
+  @@index([snapshotTime])
+}
+
+
+
+model DailyReport {
+  id              BigInt   @id @default(autoincrement())
+  reportDate      DateTime @unique
+  newProducts     Int      @default(0)
+  delistedProducts Int     @default(0)
+  totalOnline     Int      @default(0)
+  avgCommission   Decimal  @db.Decimal(5,2)
+  topSales        String   @db.Text
+  topCommission   String   @db.Text
+  categoryGrowth  String   @db.Text
+  anomalies       String   @db.Text
+  insightSummary  String?  @db.Text
+  actionItems     String?  @db.Text
+  categoryProducts String?  @db.MediumText
+  generatedAt     DateTime @default(now())
+
+  @@index([reportDate])
+}
+
+
+enum Role {
+  purchaser
+  admin
+  superadmin
+}
+
+model Conversation {
+  id        BigInt     @id @default(autoincrement())
+  userId    BigInt
+  user      User       @relation(fields: [userId], references: [id])
+  sessionId String     @unique @db.VarChar(64)
+  module    Module     @default(chat)
+  title     String?    @db.VarChar(256)
+  status    ConvStatus @default(active)
+  createdAt DateTime   @default(now())
+  messages  Message[]
+
+  @@index([userId])
+  @@index([userId, module])
+}
+
+enum ConvStatus {
+  active
+  archived
+}
+
+enum Module {
+  chat
+  super
+}
+
+model Message {
+  id             BigInt      @id @default(autoincrement())
+  conversationId BigInt
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  role           MessageRole
+  content        String      @db.Text
+  toolCalls      Json?
+  toolName       String?     @db.VarChar(64)
+  nodePath       String?     @db.VarChar(256)
+  latencyMs      Int?
+  createdAt      DateTime    @default(now()) @db.DateTime(3)
+
+  @@index([conversationId])
+}
+
+enum MessageRole {
+  user
+  assistant
+  tool
+  system
+}
+
+model ToolAuditLog {
+  id              BigInt   @id @default(autoincrement())
+  userId          BigInt
+  sessionId       String?  @db.VarChar(64)
+  toolName        String   @db.VarChar(64)
+  requestParams   Json
+  responseStatus  String?  @db.VarChar(16)
+  responseSummary String?  @db.Text
+  latencyMs       Int?
+  errorMsg        String?  @db.Text
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+
+  @@index([userId, createdAt])
+  @@index([toolName, createdAt])
+}
+
+model ApiCostLog {
+  id               BigInt   @id @default(autoincrement())
+  userId           BigInt
+  sessionId        String?  @db.VarChar(64)
+  model            String   @db.VarChar(64)
+  promptTokens     Int
+  completionTokens Int
+  totalTokens      Int
+  costCny          Decimal  @db.Decimal(10, 6)
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SystemPrompt {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @unique @db.VarChar(64)
+  content   String   @db.Text
+  isActive  Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+model Feedback {
+  id          BigInt         @id @default(autoincrement())
+  userId      BigInt
+  content     String         @db.Text
+  status      FeedbackStatus @default(recorded)
+  adminReply  String?        @db.Text
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  attachments FeedbackAttachment[]
+
+  @@index([userId, createdAt])
+}
+
+model FeedbackAttachment {
+  id           BigInt   @id @default(autoincrement())
+  feedbackId   BigInt
+  feedback     Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  originalName String   @db.VarChar(255)
+  mimeType     String   @db.VarChar(80)
+  sizeBytes    Int
+  storagePath  String   @db.Text
+  createdAt    DateTime @default(now())
+
+  @@index([feedbackId])
+}
+
+enum FeedbackStatus {
+  recorded
+  inProgress
+  resolved
+}
+
+model SqlQueryLog {
+  id            BigInt   @id @default(autoincrement())
+  module        String   @db.VarChar(32)
+  operationType String   @db.VarChar(16)
+  tableName     String?  @db.VarChar(64)
+  queryPreview  String?  @db.VarChar(500)
+  latencyMs     Int
+  rowCount      Int?
+  success       Boolean
+  errorMsg      String?  @db.Text
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+
+  @@index([createdAt])
+  @@index([module, createdAt])
+}
+
+model MilvusOpLog {
+  id             BigInt   @id @default(autoincrement())
+  operationType  String   @db.VarChar(16)
+  collectionName String   @db.VarChar(32)
+  paramsJson     String?  @db.Text
+  resultCount    Int?
+  latencyMs      Int
+  success        Boolean
+  errorMsg       String?  @db.Text
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  @@index([createdAt])
+  @@index([operationType, createdAt])
+}
+
+model ModuleCallLog {
+  id            BigInt   @id @default(autoincrement())
+  userId        BigInt?
+  module        String   @db.VarChar(32)
+  action        String   @db.VarChar(32)
+  toolName      String?  @db.VarChar(64)
+  inputPreview  String?  @db.VarChar(500)
+  outputPreview String?  @db.VarChar(500)
+  latencyMs     Int?
+  success       Boolean  @default(true)
+  errorMsg      String?  @db.Text
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+
+  @@index([createdAt])
+  @@index([module, createdAt])
+}
+
+model UserActivityLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?
+  module    String   @db.VarChar(32)
+  action    String   @db.VarChar(32)
+  detail    String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([userId, createdAt])
+  @@index([module, createdAt])
+}
+
+enum GenModule {
+  script
+  copywriter
+  compare
+}
+
+model GenerationHistory {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt
+  module      GenModule
+  productId   Int?
+  platformProductId String? @db.VarChar(64)
+  productName String?   @db.VarChar(200)
+  params      Json
+  content     String    @db.Text
+  priceAtTime Decimal?  @db.Decimal(10,2)
+  durationMs  Int?
+  status      String    @default("done") @db.VarChar(10)
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, module, createdAt])
+  @@index([platformProductId])
+}

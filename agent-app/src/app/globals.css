@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 20% 98%;
+    --foreground: 220 25% 10%;
+    --card: 40 20% 100%;
+    --card-foreground: 220 25% 10%;
+    --popover: 40 20% 100%;
+    --popover-foreground: 220 25% 10%;
+    --primary: 200 80% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 200 30% 94%;
+    --secondary-foreground: 220 25% 15%;
+    --muted: 200 15% 94%;
+    --muted-foreground: 220 10% 46%;
+    --accent: 200 80% 95%;
+    --accent-foreground: 200 80% 30%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 15% 88%;
+    --input: 200 15% 88%;
+    --ring: 200 80% 45%;
+    --radius: 0.75rem;
+    --sidebar-bg: 0 0% 100%;
+    --sidebar-fg: 220 25% 12%;
+    --sidebar-active: 200 80% 45%;
+    --sidebar-hover: 200 30% 94%;
+  }
+
+  .dark {
+    --background: 220 25% 8%;
+    --foreground: 220 20% 90%;
+    --card: 220 25% 12%;
+    --card-foreground: 220 20% 90%;
+    --popover: 220 25% 12%;
+    --popover-foreground: 220 20% 90%;
+    --primary: 200 70% 55%;
+    --primary-foreground: 220 25% 8%;
+    --secondary: 220 25% 16%;
+    --secondary-foreground: 220 20% 90%;
+    --muted: 220 25% 16%;
+    --muted-foreground: 220 15% 55%;
+    --accent: 220 30% 18%;
+    --accent-foreground: 200 70% 65%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 25% 20%;
+    --input: 220 25% 20%;
+    --ring: 200 70% 55%;
+    --sidebar-bg: 220 25% 6%;
+    --sidebar-fg: 220 20% 80%;
+    --sidebar-active: 200 70% 50%;
+    --sidebar-hover: 220 25% 14%;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+}
+
+@layer utilities {
+  .glass-card {
+    background: hsl(var(--card) / 0.9);
+    backdrop-filter: blur(12px);
+    border: 1px solid hsl(var(--border) / 0.6);
+    box-shadow: 0 1px 3px hsl(var(--foreground) / 0.04);
+  }
+  .dark .glass-card {
+    background: hsl(var(--card) / 0.7);
+    box-shadow: 0 1px 3px hsl(var(--foreground) / 0.02);
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, hsl(200, 80%, 50%), hsl(180, 60%, 45%));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}

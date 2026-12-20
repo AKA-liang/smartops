@@ -1,0 +1,36 @@
+﻿# Python
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+
+# IDE
+.vscode
+.idea
+
+# Git
+.git
+.gitignore
+
+# Browser profiles (mounted as volume at runtime)
+browser_profiles
+
+# Data
+data
+dump
+
+# Env (use .env.example, keep real secrets out of image)
+.env
+
+# Docker
+Dockerfile
+.dockerignore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
