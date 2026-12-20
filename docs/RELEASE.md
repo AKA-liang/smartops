@@ -43,7 +43,7 @@ cd ..
 按[运维手册](OPERATIONS.md)准备独立环境。仅在获准部署后核对实际容器版本和服务状态，再执行以下检查。
 
 ```powershell
-docker exec smartops-chanmama-sync-1 python service/acceptance_check.py
+docker compose --profile prod exec -T chanmama-sync python service/acceptance_check.py
 (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3000/login).StatusCode
 (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/docs).StatusCode
 (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8900/health).Content

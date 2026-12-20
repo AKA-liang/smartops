@@ -1,8 +1,13 @@
 # SmartOps 运维手册
 
-## 生产环境
+## 部署准备
 
-当前生产环境就是本机 Docker Compose `prod` profile。
+1. 仅运行自动测试时请直接使用[测试说明](RELEASE.md#本地复测)。`prod` 配置包含数据库、迁移、采集和数据同步，启动前请确认目标和备份。
+2. Compose 从仓库根目录的 `.env` 和当前进程读取变量。子目录的 [Web 示例](../agent-app/.env.example) 和 [服务端示例](../langgraph-service/.env.example) 用于核对配置项，不会自动合并到根目录。
+3. 按 [Compose 文件](../docker-compose.yml) 配置独立的 `JWT_SECRET` 和数据库连接。按需核对 `READONLY_DB_URL`、`LOCAL_PRODUCT_DB_URL`、模型服务和采集账号。不要使用示例密码、真实业务库或生产账号验证安装。
+4. 执行 `docker compose --profile prod config --quiet` 检查变量替换，不输出完整配置。配置能解析不代表账号可用。检查宿主机端口占用和访问范围，尤其是数据库、缓存和管理接口。
+
+## 启动与检查
 
 启动或更新：
 
@@ -40,7 +45,7 @@ docker stats --no-stream
 ## 蝉妈妈验收
 
 ```powershell
-docker exec smartops-chanmama-sync-1 python service/acceptance_check.py
+docker compose --profile prod exec -T chanmama-sync python service/acceptance_check.py
 ```
 
 必须看到：

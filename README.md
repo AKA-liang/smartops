@@ -16,7 +16,13 @@ SmartOps 是本机生产部署的电商运营数据系统，当前重点模块�
 | `redis` | `6379` | 缓存和任务状态 |
 | `milvus` | `19530` | 向量检索 |
 
-## 本机生产启动
+## 首次检查
+
+只想检查源码时，从[本地复测](docs/RELEASE.md#本地复测)开始。Python 和前端可分别验证，浏览器用例需要本机安装 Chrome。无需启动数据库、配置模型账号或运行同步任务。
+
+## 独立环境启动
+
+先阅读[部署准备](docs/OPERATIONS.md#部署准备)。在仓库根目录运行 `docker compose --profile prod config --quiet`，检查服务定义和变量提示。确认数据库、凭据和采集范围已配置后再运行下方命令。它会启动实际服务和后台任务。
 
 ```powershell
 docker compose --profile prod up -d --build
